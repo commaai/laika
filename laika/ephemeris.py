@@ -344,12 +344,15 @@ def read_prn_data(data, prn, deg=16, deg_t=1):
     with warnings.catch_warnings():
       warnings.simplefilter("ignore")  # Ignores: UserWarning: The value of the smallest subnormal for <class 'numpy.float64'> type is zero.
       poly_data['xyz'] = poly.polyfit(times, measurements[:, 1:].astype(float), deg)
-    poly_data['clock'] = [(np_data_prn[epoch_index + 1][5] - np_data_prn[epoch_index - 1][5]) / 1800, np_data_prn[epoch_index][5]]
+    clock_dt = np_data_prn[epoch_index + 1][1] - np_data_prn[epoch_index - 1][1]
+    poly_data['clock'] = [(np_data_prn[epoch_index + 1][5] - np_data_prn[epoch_index - 1][5]) / clock_dt, np_data_prn[epoch_index][5]]
     poly_data['deg'] = deg
     poly_data['deg_t'] = deg_t
     # It can happen that a mix of orbit ephemeris types are used in the polyfit.
     ephem_type, file_epoch, file_name = np_data_prn[epoch_index][0]
-    ephems.append(PolyEphemeris(prn, poly_data, epoch, ephem_type, file_epoch, file_name, healthy=True))
+    # The polynomial diverges quickly outside of the fitted points
+    max_time_diff = min(SECS_IN_HR, -times[0], times[-1])
+    ephems.append(PolyEphemeris(prn, poly_data, epoch, ephem_type, file_epoch, file_name, healthy=True, max_time_diff=max_time_diff))
   return ephems
 
 
