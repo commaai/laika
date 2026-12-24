@@ -5,6 +5,7 @@ import unittest
 from laika.ephemeris import EphemerisType, read_prn_data
 from laika.gps_time import GPSTime
 #from laika.constants import SECS_IN_DAY
+from laika.constants import SPEED_OF_LIGHT
 from laika import AstroDog
 
 gps_times_list = [[2300, 415621.0],
@@ -65,6 +66,28 @@ class TestAstroDog(unittest.TestCase):
     data[prn][0][5] = 1.
     ephems = read_prn_data(data, prn, deg=deg, deg_t=1)
     self.assertEqual(0, len(ephems))
+
+  def test_read_prn_data_sample_intervals(self):
+    prn = 'G01'
+    t0 = GPSTime(2312, 259200.)
+    radius, orbit_rate = 26.56e6, 1.4585e-4
+    clock_bias, clock_rate = 1e-4, 1e-11
+
+    def get_pos(t):
+      return radius * np.array([np.cos(orbit_rate * t), np.sin(orbit_rate * t), 0.5])
+
+    for interval in (300, 900):
+      data = {prn: [[(EphemerisType.FINAL_ORBIT, t0, "filename"), t0 + t, *get_pos(t), clock_bias + clock_rate * t]
+                    for t in range(0, 6*3600, interval)]}
+      for eph in read_prn_data(data, prn):
+        self.assertEqual(eph.max_time_diff, min(3600, 8 * interval))
+        for dt in (-eph.max_time_diff, eph.max_time_diff):
+          time = eph.epoch + dt
+          pos, vel, clock_err, clock_rate_err = eph._get_sat_info(time)
+          clock_err += 2 * np.inner(pos, vel) / SPEED_OF_LIGHT**2
+          np.testing.assert_allclose(pos, get_pos(time - t0), rtol=0, atol=1)
+          np.testing.assert_allclose(clock_err, clock_bias + clock_rate * (time - t0), rtol=0, atol=1e-10)
+          np.testing.assert_allclose(clock_rate_err, clock_rate, rtol=0, atol=1e-14)
 
 
 if __name__ == "__main__":
