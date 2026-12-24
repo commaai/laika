@@ -140,9 +140,9 @@ class GLONASSEphemeris(Ephemeris):
       if abs(tdiff) < tstep:
         tt = tdiff
       k1 = glonass_diff_eq(state, acc)
-      k2 = glonass_diff_eq(state + k1*tt/2, -acc)
-      k3 = glonass_diff_eq(state + k2*tt/2, -acc)
-      k4 = glonass_diff_eq(state + k3*tt, -acc)
+      k2 = glonass_diff_eq(state + k1*tt/2, acc)
+      k3 = glonass_diff_eq(state + k2*tt/2, acc)
+      k4 = glonass_diff_eq(state + k3*tt, acc)
       state += (k1 + 2*k2 + 2*k3 + k4)*tt/6.0
       tdiff -= tt
 
